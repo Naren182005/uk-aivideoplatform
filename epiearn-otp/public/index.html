@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EpiEarn — Email Verification</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --border: #2a2f3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f97316;
+      --ok: #10b981;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p.sub { margin: 0 0 22px; font-size: 14px; color: var(--muted); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    button {
+      width: 100%;
+      padding: 11px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .divider { height: 1px; background: var(--border); margin: 20px 0; }
+    .status {
+      margin-top: 14px;
+      font-size: 13px;
+      min-height: 18px;
+    }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Verify your email</h1>
+    <p class="sub">EpiEarn will email you a 6-digit verification code.</p>
+
+    <label for="email">Email address</label>
+    <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+    <button id="sendBtn" type="button">Send code</button>
+
+    <div class="divider"></div>
+
+    <label for="code">6-digit code</label>
+    <input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
+    <button id="verifyBtn" type="button">Verify</button>
+
+    <p id="status" class="status" role="status"></p>
+  </main>
+
+  <script>
+    const emailEl = document.getElementById("email");
+    const codeEl = document.getElementById("code");
+    const sendBtn = document.getElementById("sendBtn");
+    const verifyBtn = document.getElementById("verifyBtn");
+    const statusEl = document.getElementById("status");
+
+    function setStatus(msg, type = "") {
+      statusEl.textContent = msg;
+      statusEl.className = "status " + type;
+    }
+
+    sendBtn.addEventListener("click", async () => {
+      const email = emailEl.value.trim();
+      if (!email) return setStatus("Enter an email address first.", "err");
+      sendBtn.disabled = true;
+      setStatus("Sending code...");
+      try {
+        const res = await fetch("/api/send-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setStatus(data.error || "Failed to send code.", "err");
+        } else {
+          setStatus("Code sent! Check your inbox (expires in 5 minutes).", "ok");
+          codeEl.focus();
+        }
+      } catch {
+        setStatus("Network error while sending code.", "err");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    verifyBtn.addEventListener("click", async () => {
+      const email = emailEl.value.trim();
+      const code = codeEl.value.trim();
+      if (!email || !code) return setStatus("Enter both email and 6-digit code.", "err");
+      verifyBtn.disabled = true;
+      setStatus("Verifying...");
+      try {
+        const res = await fetch("/api/verify-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, code }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setStatus(data.error || "Verification failed.", "err");
+        } else {
+          setStatus("Verified! Your email is confirmed.", "ok");
+        }
+      } catch {
+        setStatus("Network error while verifying code.", "err");
+      } finally {
+        verifyBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
